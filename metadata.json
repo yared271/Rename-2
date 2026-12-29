@@ -1,0 +1,6 @@
+{
+  "name": "eFayda PDF Renamer Bot",
+  "description": "Fast Telegram bot and dashboard that instantly prepends efayda to PDF filenames with customizable naming styles.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
