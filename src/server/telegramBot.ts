@@ -816,15 +816,13 @@ export class EfaydaTelegramBot {
     const userMsg = hasAdmin
       ? [
           '🔒 <b>Access Restricted</b>',
-          'Only approved users can use this bot. Please ask the admin to add you.',
-          `Your Telegram ID: <code>${escapeHtml(idStr)}</code>`,
+          'Only approved users can use this bot. Your request has been sent to the admin for approval.',
           '',
-          '🔒 ይህ ቦት ለተፈቀዱ ተጠቃሚዎች ብቻ ነው። አድሚኑ ከላይ ያለውን ID እንዲጨምርልዎት ይጠይቁ።',
+          '🔒 ይህ ቦት ለተፈቀዱ ተጠቃሚዎች ብቻ ነው። ጥያቄዎ ለአድሚኑ ተልኳል፤ እባክዎ ሲፈቀድልዎት ይጠብቁ።',
         ].join('\n')
       : [
           '🔒 <b>Admin Setup Required</b>',
           'Only the owner and approved users can use this bot.',
-          `Your Telegram ID: <code>${escapeHtml(idStr)}</code>`,
           '',
           'Owner: open your dashboard → <b>Users &amp; Admin</b> to set your Admin ID or run <code>/claim &lt;CODE&gt;</code>.',
         ].join('\n');
