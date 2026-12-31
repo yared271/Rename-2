@@ -195,8 +195,17 @@ export class EfaydaTelegramBot {
         ? envSecret
         : crypto.randomBytes(24).toString('hex');
 
-    this.claimCode = crypto.randomBytes(4).toString('hex').toUpperCase();
+    const envClaim = process.env.ADMIN_CLAIM_CODE?.trim().toUpperCase();
+    this.claimCode =
+      envClaim && /^[A-Z0-9_-]{6,32}$/.test(envClaim)
+        ? envClaim
+        : crypto.randomBytes(4).toString('hex').toUpperCase();
     this.state = this.loadState();
+    if (!this.getEffectiveAdminId()) {
+      console.log(
+        `[eFayda Bot] No admin configured yet. Set BOT_ADMIN_ID or send /claim ${this.claimCode} to your bot.`
+      );
+    }
   }
 
   private loadState(): PersistedState {
@@ -824,7 +833,7 @@ export class EfaydaTelegramBot {
           '🔒 <b>Admin Setup Required</b>',
           'Only the owner and approved users can use this bot.',
           '',
-          'Owner: open your dashboard → <b>Users &amp; Admin</b> to set your Admin ID or run <code>/claim &lt;CODE&gt;</code>.',
+          'Owner: open your dashboard → <b>Users &amp; Admin</b> to save your Admin ID or copy the one-time <code>/claim</code> code shown there (or set <code>BOT_ADMIN_ID</code> in your server environment variables).',
         ].join('\n');
 
     await this.callTelegram('sendMessage', {

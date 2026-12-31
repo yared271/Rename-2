@@ -51,11 +51,15 @@ export function sanitizePrefix(rawPrefix?: string): string {
 }
 
 export function stripPdfExtension(filename: string): string {
-  return filename
+  const withoutExt = filename
     .trim()
     .replace(/(?:\.(?:pdf|bin|dat|tmp|raw)[\s.]*)+$/i, '')
-    .replace(/(?:[\s_-]+(?:uv|bit|bin))+$/i, '')
     .trim();
+  // Remove trailing downloader tokens (uv, bit, bin) and long numeric IDs (e.g. -405341598635)
+  const cleaned = withoutExt
+    .replace(/(?:[\s_-]+(?:uv|bit|bin|\d{6,}))+$/i, '')
+    .trim();
+  return cleaned || withoutExt;
 }
 
 function escapeRegex(value: string): string {
@@ -144,11 +148,11 @@ export function shouldUseCaptionAsName(
   if (!caption) return false;
   if (isForwarded) return false;
 
-  const trimmed = caption.trim();
+  const trimmed = stripControlAndUnsafeChars(caption);
   if (!trimmed || trimmed.length > 80) return false;
 
   // Reject multiline captions (typical for bot-generated messages)
-  if (/[\r\n]/.test(trimmed)) return false;
+  if (/[\r\n]/.test(caption.trim())) return false;
 
   // Reject bot handles, links, or status emojis
   if (/@|https?:\/\/|t\.me\//i.test(trimmed)) return false;
@@ -156,7 +160,7 @@ export function shouldUseCaptionAsName(
 
   // Reject common bot-generated English/Amharic caption phrases
   if (
-    /your\s+pdf\s+is\s+ready|pdf\s+is\s+ready|sent\s+successfully|converted\s+by|renamed\s+by|powered\s+by|የእርስዎ|ዝግጁ\s*ነው/i.test(
+    /your\s+pdf\s+is\s+ready|pdf\s+is\s+ready|sent\s+successfully|converted\s+by|renamed\s+by|powered\s+by|generated\s+by|downloaded\s+(?:by|from)|የእርስዎ|ዝግጁ\s*ነው/i.test(
       trimmed
     )
   ) {
