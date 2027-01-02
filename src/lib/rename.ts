@@ -53,13 +53,25 @@ export function sanitizePrefix(rawPrefix?: string): string {
 export function stripPdfExtension(filename: string): string {
   const withoutExt = filename
     .trim()
-    .replace(/(?:\.(?:pdf|bin|dat|tmp|raw)[\s.]*)+$/i, '')
+    .replace(/(?:\.(?:pdf_?|bin|dat|tmp|raw|file|download|octet)[\s.]*)+$/i, '')
     .trim();
-  // Remove trailing downloader tokens (uv, bit, bin) and long numeric IDs (e.g. -405341598635)
-  const cleaned = withoutExt
+  // Remove embedded/trailing URLs, t.me links, @bot handles, downloader tags (uv, bit, bin), and long numeric IDs
+  const stripped = withoutExt
+    .replace(/(?:[\s_-]+(?:from|by|via))?[\s_-]*(?:https?:\/\/\S+|t\.me\/[a-z0-9_]+)/gi, ' ')
+    .replace(
+      /(?:[\s_-]+(?:from|by|via)[\s_-]+)?[\s_-]*\(@[a-z0-9_]{3,}\)|(?:[\s_-]+(?:from|by|via)[\s_-]+)?[\s_-]*@[a-z0-9_]{3,}/gi,
+      (match, offset, full) => {
+        // Keep handle if it is literally the entire filename (e.g. "@National_idpdfbot.pdf")
+        if (offset === 0 && match.length === full.length) return match;
+        return ' ';
+      }
+    )
+    .replace(/\s+/g, ' ')
+    .trim()
     .replace(/(?:[\s_-]+(?:uv|bit|bin|\d{6,}))+$/i, '')
+    .replace(/^[\s._-]+|[\s._-]+$/g, '')
     .trim();
-  return cleaned || withoutExt;
+  return stripped || withoutExt;
 }
 
 function escapeRegex(value: string): string {
@@ -67,7 +79,7 @@ function escapeRegex(value: string): string {
 }
 
 function stripExistingPrefix(baseName: string, prefix: string): string {
-  const pattern = new RegExp(`^${escapeRegex(prefix)}[\\s_-]+`, 'i');
+  const pattern = new RegExp(`^(?:${escapeRegex(prefix)}[\\s_-]+)+`, 'i');
   return baseName.replace(pattern, '').trim();
 }
 
@@ -93,7 +105,11 @@ export function formatRenamedFilename(
 ): string {
   const prefix = sanitizePrefix(rawPrefix);
   const candidate = customCaption && customCaption.trim().length > 0 ? customCaption.trim() : originalName;
-  let base = stripPdfExtension(stripControlAndUnsafeChars(candidate));
+  const normalizedCandidate = candidate
+    .normalize('NFC')
+    .replace(/[\x00-\x1f\x7f\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g, '')
+    .trim();
+  let base = stripControlAndUnsafeChars(stripPdfExtension(normalizedCandidate));
 
   // Prevent accidentally renaming "efayda_name.pdf" into "efayda_efayda_name.pdf"
   const stripped = stripExistingPrefix(base, prefix);
@@ -156,7 +172,7 @@ export function shouldUseCaptionAsName(
 
   // Reject bot handles, links, or status emojis
   if (/@|https?:\/\/|t\.me\//i.test(trimmed)) return false;
-  if (/[✅✔❌⚠📄📊📥📤🎉🚀🔥]/u.test(trimmed)) return false;
+  if (/[✅✔❌⚠📄📊📥📤🎉🚀🔥👤]/u.test(trimmed)) return false;
 
   // Reject common bot-generated English/Amharic caption phrases
   if (
@@ -178,7 +194,21 @@ export function isValidPdfFileName(filename: string, mimeType?: string): boolean
 
 export function isBinLikeFileName(filename: string): boolean {
   const lowerName = filename.toLowerCase().trim();
-  return /\.(?:bin|dat|tmp|raw)[\s.]*$/i.test(lowerName);
+  return /\.(?:bin|dat|tmp|raw|file|download|octet|pdf_)[\s.]*$/i.test(lowerName) || !/\.[a-z0-9]{2,8}$/i.test(lowerName);
+}
+
+export function isBlockedNonPdfFileName(filename: string, mimeType?: string): boolean {
+  const lowerName = filename.toLowerCase().trim();
+  const lowerMime = (mimeType || '').toLowerCase().trim();
+  if (lowerMime.startsWith('video/') || lowerMime.startsWith('audio/')) return true;
+  if (
+    /\.(?:mp4|mov|mkv|avi|webm|mp3|wav|ogg|m4a|flac|apk|exe|msi|bat|cmd|sh|zip|rar|7z|tar|gz)$/i.test(
+      lowerName
+    )
+  ) {
+    return true;
+  }
+  return false;
 }
 
 export function formatRenamedWithExtension(
@@ -199,9 +229,9 @@ export function shouldInspectBytesForPdf(filename: string, mimeType?: string): b
 
 export function hasPdfMagicBytes(buffer: ArrayBuffer | Uint8Array): boolean {
   const view = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
-  const scanLength = Math.min(view.byteLength, 4096);
+  const scanLength = Math.min(view.byteLength, 65536);
   if (scanLength < 4) return false;
-  // Look for "%PDF" (0x25 0x50 0x44 0x46) anywhere in the first 4 KB (allows BOM/leading wrapper bytes)
+  // Look for "%PDF" (0x25 0x50 0x44 0x46) anywhere in the first 64 KB (allows BOM/leading wrapper bytes)
   for (let i = 0; i <= scanLength - 4; i++) {
     if (
       view[i] === 0x25 &&

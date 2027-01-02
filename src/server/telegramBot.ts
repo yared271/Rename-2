@@ -9,7 +9,7 @@ import {
   formatRenamedFilename,
   formatRenamedWithExtension,
   hasPdfMagicBytes,
-  isBinLikeFileName,
+  isBlockedNonPdfFileName,
   isJpegBytes,
   isPngBytes,
   isValidPdfFileName,
@@ -1702,8 +1702,8 @@ export class EfaydaTelegramBot {
             '.png'
           );
           outputMime = 'image/png';
-        } else if (isBinLikeFileName(originalName)) {
-          // Always output .pdf (never .bin) with uv/bit/bin stripped
+        } else if (!isBlockedNonPdfFileName(originalName, doc.mime_type)) {
+          // Accept any PDF-wrapper/bin/extensionless/unknown document and always return it cleanly as .pdf
           outputName = renamedName;
           outputMime = 'application/pdf';
         } else {
